@@ -1,0 +1,20 @@
+# Dependency folders
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+
+# Local env files
+.env
+.env.local
+
+# Truffle/Hardhat build artifacts
+build/
+.openzeppelin/
+
+# IDE files
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
