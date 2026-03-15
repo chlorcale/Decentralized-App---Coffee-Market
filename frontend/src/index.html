@@ -10,32 +10,50 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.6.2/axios.min.js"></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
-<style>
-  .toast-container {
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    z-index: 9999;
-  }
-  .toast-card {
-    background: white;
-    padding: 15px 25px;
-    border-radius: 12px;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    margin-bottom: 10px;
-    border-left: 5px solid #6d4c41;
-  }
-</style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    
     <style>
-        body { margin: 0; background-color: #fdfaf6; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        /* Tùy chỉnh thanh tiến độ nhiệm vụ */
-        progress { width: 100%; height: 12px; }
-        progress::-webkit-progress-value { background-color: #2e7d32; border-radius: 10px; }
-        progress::-webkit-progress-bar { background-color: #eee; border-radius: 10px; }
+        /* CSS RESET & BASE */
+        body { 
+            margin: 0; 
+            background-color: #1a0f0e; 
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        /* TOAST ANIMATION */
+        .toast-container { position: fixed; top: 20px; right: 20px; z-index: 10000; }
+        .toast-card { 
+            background: rgba(255, 255, 255, 0.95); 
+            min-width: 280px;
+            padding: 16px; 
+            border-radius: 12px; 
+            box-shadow: 0 15px 35px rgba(0,0,0,0.3); 
+            display: flex; 
+            align-items: center; 
+            gap: 12px; 
+            margin-bottom: 10px;
+            color: #333;
+            backdrop-filter: blur(10px);
+        }
+
+        /* CUSTOM SCROLLBAR */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1a0f0e; }
+        ::-webkit-scrollbar-thumb { background: #5d4037; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #795548; }
+
+        /* PROGRESS BAR */
+        progress { width: 100%; height: 8px; border-radius: 10px; }
+        progress::-webkit-progress-value { background: linear-gradient(90deg, #ffa726, #fb8c00); border-radius: 10px; }
+        progress::-webkit-progress-bar { background-color: rgba(255,255,255,0.1); border-radius: 10px; }
+
+        /* KEYFRAMES */
+        @keyframes steam {
+            0% { transform: translateY(0) scale(1); opacity: 0.5; }
+            100% { transform: translateY(-20px) scale(1.5); opacity: 0; }
+        }
     </style>
 </head>
 
@@ -43,826 +61,97 @@
     <div id="root"></div>
 
     <script type="text/babel">
-        // Địa chỉ Contract sếp vừa deploy (0x7ED0...)
-        window.CONTRACT_ADDRESS = "0x81566b8A040F70abcFE709Ee2E529F179D39583a";
-        window.BACKEND_URL = "http://localhost:5000/api";
+    // --- 1. CẤU HÌNH HỆ THỐNG ---
+    window.BACKEND_URL = "http://localhost:5000/api";
+    window.CONTRACT_ADDRESS = ""; 
+    window.CONTRACT_ABI = [];
 
-        // Hàm Global để xử lý Tên và Hình ảnh (Fix lỗi mất tên/hình)
-        window.getItemImage = (id) => {
-            const cleanId = id ? id.toString() : "";
-            if (cleanId === "1") return "assets/coffee-bean.webp";
-            if (cleanId === "2") return "assets/grinder.webp";
-            if (cleanId === "3") return "assets/espresso.webp";
-            return "assets/coffee-bean.webp"; // Mặc định
+    // --- 2. QUẢN LÝ VẬT PHẨM (HÀM DỰ PHÒNG NẾU BACKEND CHƯA KỊP TRẢ TEMPLATE) ---
+    window.getItemImage = (id) => {
+        const items = { 
+            "1": "assets/coffee-bean.webp", 
+            "2": "assets/grinder.webp", 
+            "3": "assets/espresso.webp",
+            "4": "assets/wood-table.webp" // Ví dụ cho Cái bàn gỗ
         };
+        return items[id.toString()] || "assets/default.png";
+    };
 
-        window.getItemName = (id) => {
-            const cleanId = id ? id.toString() : "";
-            if (cleanId === "1") return "Hạt Cafe Arabica";
-            if (cleanId === "2") return "Máy xay Cafe Pro";
-            if (cleanId === "3") return "Ly Espresso Đậm Đặc";
-            return "Vật phẩm #" + cleanId;
+    window.getItemName = (id) => {
+        const names = { 
+            "1": "Hạt Arabica", 
+            "2": "Máy Xay Pro", 
+            "3": "Ly Espresso",
+            "4": "Cái Bàn Gỗ" 
         };
+        return names[id.toString()] || "Vật phẩm #" + id;
+    };
 
-        // ABI Contract
-        window.CONTRACT_ABI = [
-            {
-      "inputs": [],
-      "stateMutability": "nonpayable",
-      "type": "constructor"
+    // --- 3. THEME STYLES (GLASSMORPHISM COFFEE) ---
+    // --- 3. THEME STYLES (Cấu trúc lại để tránh lỗi Reference) ---
+window.appStyles = {
+    container: { 
+        minHeight: '100vh', 
+        backgroundSize: 'cover',
+        backgroundAttachment: 'fixed',
+        transition: 'all 0.3s ease'
     },
-    {
-      "anonymous": false,
-      "inputs": [
-        {
-          "indexed": true,
-          "internalType": "address",
-          "name": "account",
-          "type": "address"
-        },
-        {
-          "indexed": true,
-          "internalType": "address",
-          "name": "operator",
-          "type": "address"
-        },
-        {
-          "indexed": false,
-          "internalType": "bool",
-          "name": "approved",
-          "type": "bool"
-        }
-      ],
-      "name": "ApprovalForAll",
-      "type": "event"
+    navbar: { 
+        display: 'flex', justifyContent: 'space-between', padding: '10px 40px', 
+        alignItems: 'center', position: 'sticky', top: 0, zIndex: 100,
+        boxShadow: '0 4px 20px rgba(0,0,0,0.3)', transition: '0.3s'
     },
-    {
-      "anonymous": false,
-      "inputs": [
-        {
-          "indexed": true,
-          "internalType": "uint256",
-          "name": "itemId",
-          "type": "uint256"
-        },
-        {
-          "indexed": false,
-          "internalType": "uint256",
-          "name": "minPrice",
-          "type": "uint256"
-        },
-        {
-          "indexed": false,
-          "internalType": "uint256",
-          "name": "endTime",
-          "type": "uint256"
-        }
-      ],
-      "name": "AuctionStarted",
-      "type": "event"
+    navMenu: { display: 'flex', gap: '8px' },
+    navBtn: { 
+        background: 'none', border: 'none', cursor: 'pointer', 
+        padding: '10px 15px', fontWeight: 'bold', transition: '0.3s', borderRadius: '8px' 
     },
-    {
-      "anonymous": false,
-      "inputs": [
-        {
-          "indexed": true,
-          "internalType": "address",
-          "name": "buyer",
-          "type": "address"
-        },
-        {
-          "indexed": false,
-          "internalType": "uint256",
-          "name": "itemId",
-          "type": "uint256"
-        },
-        {
-          "indexed": false,
-          "internalType": "uint256",
-          "name": "price",
-          "type": "uint256"
-        }
-      ],
-      "name": "ItemPurchased",
-      "type": "event"
+    activeNavBtn: { 
+        background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', 
+        color: '#ffa726', cursor: 'pointer', padding: '10px 20px', 
+        borderRadius: '8px', fontWeight: 'bold' 
     },
-    {
-      "anonymous": false,
-      "inputs": [
-        {
-          "indexed": true,
-          "internalType": "address",
-          "name": "previousOwner",
-          "type": "address"
-        },
-        {
-          "indexed": true,
-          "internalType": "address",
-          "name": "newOwner",
-          "type": "address"
-        }
-      ],
-      "name": "OwnershipTransferred",
-      "type": "event"
+    layout: { 
+        display: 'grid', gridTemplateColumns: '300px 1fr', gap: '25px', 
+        padding: '25px', maxWidth: '1600px', margin: '0 auto' 
     },
-    {
-      "anonymous": false,
-      "inputs": [
-        {
-          "indexed": true,
-          "internalType": "address",
-          "name": "operator",
-          "type": "address"
-        },
-        {
-          "indexed": true,
-          "internalType": "address",
-          "name": "from",
-          "type": "address"
-        },
-        {
-          "indexed": true,
-          "internalType": "address",
-          "name": "to",
-          "type": "address"
-        },
-        {
-          "indexed": false,
-          "internalType": "uint256[]",
-          "name": "ids",
-          "type": "uint256[]"
-        },
-        {
-          "indexed": false,
-          "internalType": "uint256[]",
-          "name": "values",
-          "type": "uint256[]"
-        }
-      ],
-      "name": "TransferBatch",
-      "type": "event"
+    // Chỗ này quan trọng: Không dùng biến settings nữa mà dùng class hoặc style inline sau
+    glassCard: { 
+        padding: '25px', borderRadius: '16px', textAlign: 'center', 
+        position: 'relative', overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.2)',
+        transition: '0.3s'
     },
-    {
-      "anonymous": false,
-      "inputs": [
-        {
-          "indexed": true,
-          "internalType": "address",
-          "name": "operator",
-          "type": "address"
-        },
-        {
-          "indexed": true,
-          "internalType": "address",
-          "name": "from",
-          "type": "address"
-        },
-        {
-          "indexed": true,
-          "internalType": "address",
-          "name": "to",
-          "type": "address"
-        },
-        {
-          "indexed": false,
-          "internalType": "uint256",
-          "name": "id",
-          "type": "uint256"
-        },
-        {
-          "indexed": false,
-          "internalType": "uint256",
-          "name": "value",
-          "type": "uint256"
-        }
-      ],
-      "name": "TransferSingle",
-      "type": "event"
+    sidebar: { 
+        padding: '25px', borderRadius: '20px', boxShadow: '0 4px 15px rgba(0,0,0,0.1)',
+        height: 'fit-content', transition: '0.3s'
     },
-    {
-      "anonymous": false,
-      "inputs": [
-        {
-          "indexed": false,
-          "internalType": "string",
-          "name": "value",
-          "type": "string"
-        },
-        {
-          "indexed": true,
-          "internalType": "uint256",
-          "name": "id",
-          "type": "uint256"
-        }
-      ],
-      "name": "URI",
-      "type": "event"
+    bidInput: { 
+        width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #5d4037', 
+        marginBottom: '10px', boxSizing: 'border-box' 
     },
-    {
-      "inputs": [],
-      "name": "COFFEE_BEAN",
-      "outputs": [
-        {
-          "internalType": "uint256",
-          "name": "",
-          "type": "uint256"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function",
-      "constant": true
+    buyBtn: { 
+        width: '100%', padding: '12px', background: 'linear-gradient(45deg, #ffa726, #fb8c00)', 
+        color: 'white', border: 'none', borderRadius: '12px', cursor: 'pointer', 
+        fontWeight: 'bold', boxShadow: '0 4px 15px rgba(251, 140, 0, 0.3)', transition: '0.3s' 
     },
-    {
-      "inputs": [],
-      "name": "ESPRESSO",
-      "outputs": [
-        {
-          "internalType": "uint256",
-          "name": "",
-          "type": "uint256"
+    grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '20px' }
+};
+
+    // --- 4. HÀM KHỞI CHẠY ---
+    async function startApp() {
+        try {
+            const res = await axios.get(`${window.BACKEND_URL}/config`);
+            window.CONTRACT_ADDRESS = res.data.address;
+            window.CONTRACT_ABI = res.data.abi;
+        } catch (e) {
+            console.error("⚠️ Lỗi kết nối Backend!");
+        } finally {
+            const root = ReactDOM.createRoot(document.getElementById('root'));
+            root.render(<App />);
         }
-      ],
-      "stateMutability": "view",
-      "type": "function",
-      "constant": true
-    },
-    {
-      "inputs": [],
-      "name": "GRINDER",
-      "outputs": [
-        {
-          "internalType": "uint256",
-          "name": "",
-          "type": "uint256"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function",
-      "constant": true
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "uint256",
-          "name": "",
-          "type": "uint256"
-        }
-      ],
-      "name": "auctions",
-      "outputs": [
-        {
-          "internalType": "address",
-          "name": "seller",
-          "type": "address"
-        },
-        {
-          "internalType": "uint256",
-          "name": "itemId",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "amount",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "minPrice",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "highestBid",
-          "type": "uint256"
-        },
-        {
-          "internalType": "address",
-          "name": "highestBidder",
-          "type": "address"
-        },
-        {
-          "internalType": "uint256",
-          "name": "endTime",
-          "type": "uint256"
-        },
-        {
-          "internalType": "bool",
-          "name": "active",
-          "type": "bool"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function",
-      "constant": true
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "account",
-          "type": "address"
-        },
-        {
-          "internalType": "uint256",
-          "name": "id",
-          "type": "uint256"
-        }
-      ],
-      "name": "balanceOf",
-      "outputs": [
-        {
-          "internalType": "uint256",
-          "name": "",
-          "type": "uint256"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function",
-      "constant": true
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address[]",
-          "name": "accounts",
-          "type": "address[]"
-        },
-        {
-          "internalType": "uint256[]",
-          "name": "ids",
-          "type": "uint256[]"
-        }
-      ],
-      "name": "balanceOfBatch",
-      "outputs": [
-        {
-          "internalType": "uint256[]",
-          "name": "",
-          "type": "uint256[]"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function",
-      "constant": true
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "account",
-          "type": "address"
-        },
-        {
-          "internalType": "address",
-          "name": "operator",
-          "type": "address"
-        }
-      ],
-      "name": "isApprovedForAll",
-      "outputs": [
-        {
-          "internalType": "bool",
-          "name": "",
-          "type": "bool"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function",
-      "constant": true
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "uint256",
-          "name": "",
-          "type": "uint256"
-        }
-      ],
-      "name": "itemDetails",
-      "outputs": [
-        {
-          "internalType": "string",
-          "name": "name",
-          "type": "string"
-        },
-        {
-          "internalType": "string",
-          "name": "description",
-          "type": "string"
-        },
-        {
-          "internalType": "string",
-          "name": "imageUrl",
-          "type": "string"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function",
-      "constant": true
-    },
-    {
-      "inputs": [],
-      "name": "owner",
-      "outputs": [
-        {
-          "internalType": "address",
-          "name": "",
-          "type": "address"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function",
-      "constant": true
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "",
-          "type": "address"
-        },
-        {
-          "internalType": "uint256",
-          "name": "",
-          "type": "uint256"
-        }
-      ],
-      "name": "pendingReturns",
-      "outputs": [
-        {
-          "internalType": "uint256",
-          "name": "",
-          "type": "uint256"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function",
-      "constant": true
-    },
-    {
-      "inputs": [],
-      "name": "renounceOwnership",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "",
-          "type": "address"
-        }
-      ],
-      "name": "reputation",
-      "outputs": [
-        {
-          "internalType": "uint256",
-          "name": "",
-          "type": "uint256"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function",
-      "constant": true
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "from",
-          "type": "address"
-        },
-        {
-          "internalType": "address",
-          "name": "to",
-          "type": "address"
-        },
-        {
-          "internalType": "uint256[]",
-          "name": "ids",
-          "type": "uint256[]"
-        },
-        {
-          "internalType": "uint256[]",
-          "name": "amounts",
-          "type": "uint256[]"
-        },
-        {
-          "internalType": "bytes",
-          "name": "data",
-          "type": "bytes"
-        }
-      ],
-      "name": "safeBatchTransferFrom",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "from",
-          "type": "address"
-        },
-        {
-          "internalType": "address",
-          "name": "to",
-          "type": "address"
-        },
-        {
-          "internalType": "uint256",
-          "name": "id",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "amount",
-          "type": "uint256"
-        },
-        {
-          "internalType": "bytes",
-          "name": "data",
-          "type": "bytes"
-        }
-      ],
-      "name": "safeTransferFrom",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "operator",
-          "type": "address"
-        },
-        {
-          "internalType": "bool",
-          "name": "approved",
-          "type": "bool"
-        }
-      ],
-      "name": "setApprovalForAll",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "bytes4",
-          "name": "interfaceId",
-          "type": "bytes4"
-        }
-      ],
-      "name": "supportsInterface",
-      "outputs": [
-        {
-          "internalType": "bool",
-          "name": "",
-          "type": "bool"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function",
-      "constant": true
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "newOwner",
-          "type": "address"
-        }
-      ],
-      "name": "transferOwnership",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "uint256",
-          "name": "",
-          "type": "uint256"
-        }
-      ],
-      "name": "uri",
-      "outputs": [
-        {
-          "internalType": "string",
-          "name": "",
-          "type": "string"
-        }
-      ],
-      "stateMutability": "view",
-      "type": "function",
-      "constant": true
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "to",
-          "type": "address"
-        },
-        {
-          "internalType": "uint256",
-          "name": "id",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "amount",
-          "type": "uint256"
-        }
-      ],
-      "name": "adminMint",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "uint256",
-          "name": "id",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "amount",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "minPrice",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "durationHours",
-          "type": "uint256"
-        }
-      ],
-      "name": "startAuction",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "uint256",
-          "name": "id",
-          "type": "uint256"
-        }
-      ],
-      "name": "bid",
-      "outputs": [],
-      "stateMutability": "payable",
-      "type": "function",
-      "payable": true
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "uint256",
-          "name": "id",
-          "type": "uint256"
-        }
-      ],
-      "name": "endAuction",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "uint256",
-          "name": "id",
-          "type": "uint256"
-        }
-      ],
-      "name": "withdrawBidMoney",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "",
-          "type": "address"
-        },
-        {
-          "internalType": "address",
-          "name": "",
-          "type": "address"
-        },
-        {
-          "internalType": "uint256",
-          "name": "",
-          "type": "uint256"
-        },
-        {
-          "internalType": "uint256",
-          "name": "",
-          "type": "uint256"
-        },
-        {
-          "internalType": "bytes",
-          "name": "",
-          "type": "bytes"
-        }
-      ],
-      "name": "onERC1155Received",
-      "outputs": [
-        {
-          "internalType": "bytes4",
-          "name": "",
-          "type": "bytes4"
-        }
-      ],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [
-        {
-          "internalType": "address",
-          "name": "",
-          "type": "address"
-        },
-        {
-          "internalType": "address",
-          "name": "",
-          "type": "address"
-        },
-        {
-          "internalType": "uint256[]",
-          "name": "",
-          "type": "uint256[]"
-        },
-        {
-          "internalType": "uint256[]",
-          "name": "",
-          "type": "uint256[]"
-        },
-        {
-          "internalType": "bytes",
-          "name": "",
-          "type": "bytes"
-        }
-      ],
-      "name": "onERC1155BatchReceived",
-      "outputs": [
-        {
-          "internalType": "bytes4",
-          "name": "",
-          "type": "bytes4"
-        }
-      ],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [],
-      "name": "craftEspresso",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
-    },
-    {
-      "inputs": [],
-      "name": "consumeEspresso",
-      "outputs": [],
-      "stateMutability": "nonpayable",
-      "type": "function"
     }
-        ];
 
-        // Gắn Styles vào Window để các Component con dùng chung
-        window.appStyles = {
-            container: { minHeight: '100vh', backgroundImage: 'url("assets/background.jpg")', backgroundSize: 'cover', backgroundAttachment: 'fixed' },
-            navbar: { display: 'flex', justifyContent: 'space-between', padding: '15px 50px', backgroundColor: '#3e2723', color: 'white', alignItems: 'center' },
-            navMenu: { display: 'flex', gap: '10px' },
-            navBtn: { background: 'none', border: 'none', color: '#d7ccc8', cursor: 'pointer', padding: '10px 15px', fontWeight: 'bold' },
-            activeNavBtn: { background: '#5d4037', border: 'none', color: 'white', cursor: 'pointer', padding: '10px 20px', borderRadius: '8px', fontWeight: 'bold' },
-            layout: { display: 'grid', gridTemplateColumns: '280px 1fr', gap: '30px', padding: '30px' },
-            sidebar: { background: 'white', padding: '25px', borderRadius: '20px', boxShadow: '0 4px 15px rgba(0,0,0,0.05)' },
-            main: { minHeight: '500px' },
-            glassCard: { background: 'white', padding: '20px', borderRadius: '20px', textAlign: 'center', border: '1px solid #eee' },
-            buyBtn: { width: '100%', padding: '12px', background: '#2e7d32', color: 'white', border: 'none', borderRadius: '10px', cursor: 'pointer', fontWeight: 'bold' },
-            bidInput: { width: '80%', padding: '10px', borderRadius: '10px', border: '1px solid #ddd', marginBottom: '10px', textAlign: 'center' },
-            grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '20px' }
-        };
+    window.addEventListener('load', startApp);
     </script>
 
     <script type="text/babel" src="./hooks/useWeb3.js"></script>
@@ -873,51 +162,36 @@
     <script type="text/babel" src="./components/CraftView.js"></script>
     <script type="text/babel" src="./components/AdminView.js"></script>
     <script type="text/babel" src="./components/HistoryView.js"></script>
-
     <script type="text/babel" src="./App.js"></script>
+
     <div id="youtube-player" style="display: none;"></div>
+    <div id="musicControl" onclick="toggleYoutubeMusic()" style="position: fixed; bottom: 30px; left: 30px; z-index: 1000; cursor: pointer; background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); padding: 10px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2); width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; font-size: 24px; transition: 0.3s;">
+      🔇
+    </div>
 
-<div id="musicControl" onclick="toggleYoutubeMusic()" style="position: fixed; bottom: 20px; left: 20px; z-index: 1000; cursor: pointer; background: white; padding: 10px; border-radius: 50%; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; font-size: 20px;">
-  🔇
-</div>
-
-<script>
-  // 1. Dán ID video Youtube vào đây (Ví dụ link là youtube.com/watch?v=jfKfPfyJRdk thì ID là jfKfPfyJRdk)
-  const YOUTUBE_VIDEO_ID = 'd7zhvOV8Who'; // Sếp có thể thay bằng ID video Lofi khác
-
-  var player;
-  function onYouTubeIframeAPIReady() {
-    player = new YT.Player('youtube-player', {
-      height: '0',
-      width: '0',
-      videoId: YOUTUBE_VIDEO_ID,
-      playerVars: {
-        'autoplay': 0,
-        'loop': 1,
-        'playlist': YOUTUBE_VIDEO_ID
-      },
-      events: {
-        'onReady': onPlayerReady
-      }
-    });
-  }
-
-  function onPlayerReady(event) {
-    console.log("YouTube Player đã sẵn sàng!");
-  }
-
-  function toggleYoutubeMusic() {
-    const btn = document.getElementById('musicControl');
-    if (player.getPlayerState() === 1) { // 1 là đang phát
-      player.pauseVideo();
-      btn.innerText = '🔇';
-    } else {
-      player.playVideo();
-      btn.innerText = '🔊';
-    }
-  }
-</script>
-
-<script src="https://www.youtube.com/iframe_api"></script>
+    <script>
+        const YOUTUBE_VIDEO_ID = 'd7zhvOV8Who'; 
+        var player;
+        function onYouTubeIframeAPIReady() {
+            player = new YT.Player('youtube-player', {
+                height: '0', width: '0', videoId: YOUTUBE_VIDEO_ID,
+                playerVars: { 'autoplay': 0, 'loop': 1, 'playlist': YOUTUBE_VIDEO_ID, 'origin': window.location.origin },
+                events: { 'onReady': () => console.log("Music Ready") }
+            });
+        }
+        function toggleYoutubeMusic() {
+            const btn = document.getElementById('musicControl');
+            if (player.getPlayerState() === 1) { 
+                player.pauseVideo(); 
+                btn.innerText = '🔇'; 
+                btn.style.background = 'rgba(255,255,255,0.1)';
+            } else { 
+                player.playVideo(); 
+                btn.innerText = '🔊'; 
+                btn.style.background = 'rgba(251, 140, 0, 0.2)';
+            }
+        }
+    </script>
+    <script src="https://www.youtube.com/iframe_api"></script>
 </body>
 </html>
