@@ -62,9 +62,8 @@ truffle migrate --reset
 
 
 
-* Copy **Contract Address** từ Terminal dán vào biến `CONTRACT_ADDRESS` trong file `index.html`.
+* **Contract Address** và **Contract ABI** được tự động cập nhật sau khi migrate thành công nên không cần paste lại nữa.
 
-* Mở file `build/contracts/CafeBlockchain.json`, copy mảng trong `"abi": [...]` dán vào biến `CONTRACT_ABI` trong file `index.html`.
 
 
 
@@ -97,6 +96,7 @@ Backend sẽ hoạt động tại địa chỉ: http://localhost:5000.
      Đảm bảo đã cài đặt `serve` (nếu chưa, chạy: `npm install -g serve`).
      Tại thư mục gốc của dự án, thực hiện lệnh:
     ```bash
+    cd ./frontend
     serve src
     ```
      Truy cập địa chỉ hiển thị trên Terminal (thường là `http://localhost:3000`) để sử dụng DApp.
